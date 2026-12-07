@@ -88,7 +88,7 @@ function ChannelSelector({
         onClick={() => {
           setOpen(prev => {
             const next = !prev;
-            if (next) setHoveredId(value || (allowClear ? '__CLEAR__' : channels[0]?.id || null));
+            if (next) { setSearch(''); setHoveredId(value || (allowClear ? '__CLEAR__' : channels[0]?.id || null)); }
             return next;
           });
         }}
@@ -469,7 +469,7 @@ export default function HomePage() {
               onClick={() => {
                 setGuildMenuOpen(prev => {
                   const next = !prev;
-                  if (next) setHoveredGuildId(selectedGuildId);
+                  if (next) { setGuildSearch(''); setHoveredGuildId(selectedGuildId); }
                   return next;
                 });
               }}

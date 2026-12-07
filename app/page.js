@@ -43,19 +43,28 @@ function GuildBadge({ guild }) {
 
 function UserAvatar({ user }) {
   const [imgFailed, setImgFailed] = useState(false);
+  const resolvedUserId = user?.userId || user?.id || '';
+  const resolvedAvatar = user?.avatar || '';
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [resolvedUserId, resolvedAvatar]);
 
   const fallbackUrl = useMemo(() => {
-    const idx = user?.userId
-      ? Number((BigInt(user.userId) >> BigInt(22)) % BigInt(6))
-      : 0;
-    return `https://cdn.discordapp.com/embed/avatars/${idx}.png`;
-  }, [user?.userId]);
+    if (!resolvedUserId) return 'https://cdn.discordapp.com/embed/avatars/0.png';
+    try {
+      const idx = Number((BigInt(resolvedUserId) >> BigInt(22)) % BigInt(6));
+      return `https://cdn.discordapp.com/embed/avatars/${idx}.png`;
+    } catch {
+      return 'https://cdn.discordapp.com/embed/avatars/0.png';
+    }
+  }, [resolvedUserId]);
 
   const avatarUrl = useMemo(() => {
-    if (imgFailed || !user?.userId || !user?.avatar) return fallbackUrl;
-    const ext = user.avatar.startsWith('a_') ? 'gif' : 'png';
-    return `https://cdn.discordapp.com/avatars/${user.userId}/${user.avatar}.${ext}?size=64`;
-  }, [imgFailed, user?.userId, user?.avatar, fallbackUrl]);
+    if (imgFailed || !resolvedUserId || !resolvedAvatar) return fallbackUrl;
+    const ext = resolvedAvatar.startsWith('a_') ? 'gif' : 'png';
+    return `https://cdn.discordapp.com/avatars/${resolvedUserId}/${resolvedAvatar}.${ext}?size=64`;
+  }, [imgFailed, resolvedUserId, resolvedAvatar, fallbackUrl]);
 
   return (
     <img
@@ -63,11 +72,13 @@ function UserAvatar({ user }) {
       alt={user?.username || '프로필'}
       onError={() => setImgFailed(true)}
       style={{
-        width: 30,
-        height: 30,
+        width: 32,
+        height: 32,
         borderRadius: '50%',
         objectFit: 'cover',
         border: '1px solid #3f4147',
+        background: '#2b2d31',
+        display: 'block',
         flexShrink: 0
       }}
     />
@@ -501,12 +512,16 @@ export default function HomePage() {
   };
 
   if (loading) {
-    return <main style={{ padding: 32, color: '#fff', background: '#18191c', minHeight: '100vh' }}>불러오는 중...</main>;
+    return (
+      <main style={{ padding: 24, color: '#f2f3f5', background: '#18191c', minHeight: '100vh', boxSizing: 'border-box', fontFamily: 'sans-serif' }}>
+        불러오는 중...
+      </main>
+    );
   }
 
   if (!user) {
     return (
-      <main style={{ padding: 48, color: '#f2f3f5', background: '#18191c', minHeight: '100vh', fontFamily: 'sans-serif' }}>
+      <main style={{ padding: 24, color: '#f2f3f5', background: '#18191c', minHeight: '100vh', boxSizing: 'border-box', fontFamily: 'sans-serif' }}>
         <div style={{ maxWidth: 520, margin: '60px auto', background: '#232428', padding: 32, borderRadius: 12 }}>
           <h1 style={{ marginTop: 0 }}>📜 서버 로그 대시보드</h1>
           <p style={{ color: '#b5bac1' }}>디스코드 계정으로 로그인해 관리 중인 서버의 로그 이벤트를 설정하세요.</p>
@@ -531,11 +546,11 @@ export default function HomePage() {
   }
 
   return (
-    <main style={{ padding: 24, color: '#f2f3f5', background: '#18191c', minHeight: '100vh', fontFamily: 'sans-serif' }}>
+    <main style={{ padding: 24, color: '#f2f3f5', background: '#18191c', minHeight: '100vh', boxSizing: 'border-box', fontFamily: 'sans-serif' }}>
       <div style={{ maxWidth: 1020, margin: '0 auto' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 16 }}>
           <h1 style={{ margin: 0 }}>📜 서버 로그 설정</h1>
-          <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexShrink: 0 }}>
             <UserAvatar user={user} />
             <span style={{ fontWeight: 600 }}>{user.username}</span>
             <button onClick={handleLogout} style={{ padding: '6px 12px', borderRadius: 6, border: 'none', background: '#3f4147', color: '#fff', cursor: 'pointer' }}>

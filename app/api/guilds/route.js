@@ -8,7 +8,8 @@ const MANAGE_GUILD = BigInt(0x20);
 export async function GET() {
   const session = await getSessionUser();
   if (!session?.accessToken) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return NextResponse.json({
+    clientId: process.env.DISCORD_CLIENT_ID || process.env.NEXT_PUBLIC_DISCORD_CLIENT_ID || '', error: 'Unauthorized' }, { status: 401 });
   }
 
   const guildsRes = await fetch('https://discord.com/api/users/@me/guilds', {

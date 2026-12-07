@@ -48,7 +48,8 @@ function ChannelSelector({
   placeholder = '채널 선택',
   allowClear = false,
   clearLabel = '기본 로그 채널 사용 (지정 안 함)',
-  compact = false
+  compact = false,
+  loadingChannels = false
 }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -88,7 +89,10 @@ function ChannelSelector({
         onClick={() => {
           setOpen(prev => {
             const next = !prev;
-            if (next) { setSearch(''); setHoveredId(value || (allowClear ? '__CLEAR__' : channels[0]?.id || null)); }
+            if (next) {
+              setSearch('');
+              setHoveredId(value || (allowClear ? '__CLEAR__' : channels[0]?.id || null));
+            }
             return next;
           });
         }}
@@ -108,7 +112,9 @@ function ChannelSelector({
         }}
       >
         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: 6 }}>
-          {selectedChannel ? (
+          {loadingChannels ? (
+            <span style={{ color: '#949ba4' }}>채널 불러오는 중...</span>
+          ) : selectedChannel ? (
             <>
               <span style={{ color: '#949ba4', fontWeight: 700 }}>#</span>
               <span style={{ fontWeight: 600 }}>{selectedChannel.name}</span>
@@ -194,7 +200,11 @@ function ChannelSelector({
               </button>
             )}
 
-            {filtered.length === 0 ? (
+            {loadingChannels ? (
+              <div style={{ padding: 10, color: '#949ba4', fontSize: 12, textAlign: 'center' }}>
+                채널 목록 조회 중...
+              </div>
+            ) : filtered.length === 0 ? (
               <div style={{ padding: 10, color: '#949ba4', fontSize: 12, textAlign: 'center' }}>
                 선택 가능한 채널이 없습니다.
               </div>
@@ -266,6 +276,7 @@ export default function HomePage() {
   const [hoveredGuildId, setHoveredGuildId] = useState(null);
   const [guildSearch, setGuildSearch] = useState('');
   const [channels, setChannels] = useState([]);
+  const [loadingChannels, setLoadingChannels] = useState(false);
   const [channelNotice, setChannelNotice] = useState('');
   const [config, setConfig] = useState(null);
   const [ignoredChannelsText, setIgnoredChannelsText] = useState('');
@@ -307,32 +318,51 @@ export default function HomePage() {
 
   useEffect(() => {
     if (!selectedGuildId) return;
+    let cancelled = false;
+
+    setStatusMsg('');
+    setChannelNotice('');
+    setChannels([]);
+    setLoadingChannels(true);
+
     (async () => {
-      setStatusMsg('');
-      setChannelNotice('');
-      const [cfgRes, chRes] = await Promise.all([
-        fetch(`/api/logs/${selectedGuildId}`),
-        fetch(`/api/guilds/${selectedGuildId}/channels`)
-      ]);
+      try {
+        const [cfgRes, chRes] = await Promise.all([
+          fetch(`/api/logs/${selectedGuildId}`),
+          fetch(`/api/guilds/${selectedGuildId}/channels`)
+        ]);
 
-      if (cfgRes.ok) {
-        const cfg = await cfgRes.json();
-        setConfig({
-          ...cfg,
-          channelOverrides: cfg.channelOverrides || {}
-        });
-        setIgnoredChannelsText((cfg.ignoredChannels || []).join(', '));
-        setIgnoredRolesText((cfg.ignoredRoles || []).join(', '));
-      }
+        if (cancelled) return;
 
-      if (chRes.ok) {
-        const chData = await chRes.json();
-        setChannels(chData.channels || []);
-        if (chData.error) {
-          setChannelNotice(chData.error);
+        if (cfgRes.ok) {
+          const cfg = await cfgRes.json();
+          if (cancelled) return;
+          setConfig({
+            ...cfg,
+            channelOverrides: cfg.channelOverrides || {}
+          });
+          setIgnoredChannelsText((cfg.ignoredChannels || []).join(', '));
+          setIgnoredRolesText((cfg.ignoredRoles || []).join(', '));
+        }
+
+        if (chRes.ok) {
+          const chData = await chRes.json();
+          if (cancelled) return;
+          setChannels(chData.channels || []);
+          if (chData.error) {
+            setChannelNotice(chData.error);
+          }
+        }
+      } finally {
+        if (!cancelled) {
+          setLoadingChannels(false);
         }
       }
     })();
+
+    return () => {
+      cancelled = true;
+    };
   }, [selectedGuildId]);
 
   const selectedGuild = useMemo(
@@ -469,7 +499,10 @@ export default function HomePage() {
               onClick={() => {
                 setGuildMenuOpen(prev => {
                   const next = !prev;
-                  if (next) { setGuildSearch(''); setHoveredGuildId(selectedGuildId); }
+                  if (next) {
+                    setGuildSearch('');
+                    setHoveredGuildId(selectedGuildId);
+                  }
                   return next;
                 });
               }}
@@ -593,6 +626,7 @@ export default function HomePage() {
               placeholder="기본 로그 채널을 선택하세요"
               allowClear
               clearLabel="선택 해제"
+              loadingChannels={loadingChannels}
             />
           </div>
 
@@ -604,7 +638,9 @@ export default function HomePage() {
             >
               설정 저장
             </button>
-            <span style={{ color: '#57f287', fontSize: 14 }}>{statusMsg}</span>
+            <span style={{ color: statusMsg.startsWith('❌') ? '#ed4245' : '#57f287', fontSize: 14 }}>
+              {statusMsg}
+            </span>
           </div>
 
           {channelNotice && (
@@ -664,6 +700,7 @@ export default function HomePage() {
                         allowClear
                         clearLabel="기본 로그 채널 사용"
                         compact
+                        loadingChannels={loadingChannels}
                       />
                     </div>
                   );

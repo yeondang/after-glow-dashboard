@@ -41,6 +41,221 @@ function GuildBadge({ guild }) {
   );
 }
 
+function ChannelSelector({
+  channels,
+  value,
+  onChange,
+  placeholder = '채널 선택',
+  allowClear = false,
+  clearLabel = '기본 로그 채널 사용 (지정 안 함)',
+  compact = false
+}) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const [hoveredId, setHoveredId] = useState(null);
+  const containerRef = useRef(null);
+
+  useEffect(() => {
+    const onDocClick = (e) => {
+      if (containerRef.current && !containerRef.current.contains(e.target)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDocClick);
+    return () => document.removeEventListener('mousedown', onDocClick);
+  }, []);
+
+  const selectedChannel = useMemo(
+    () => channels.find(c => c.id === value) || null,
+    [channels, value]
+  );
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return channels;
+    return channels.filter(
+      c =>
+        c.name.toLowerCase().includes(q) ||
+        (c.category && c.category.toLowerCase().includes(q)) ||
+        c.id.includes(q)
+    );
+  }, [channels, search]);
+
+  return (
+    <div ref={containerRef} style={{ position: 'relative', width: '100%' }}>
+      <button
+        type="button"
+        onClick={() => {
+          setOpen(prev => {
+            const next = !prev;
+            if (next) setHoveredId(value || (allowClear ? '__CLEAR__' : channels[0]?.id || null));
+            return next;
+          });
+        }}
+        style={{
+          width: '100%',
+          padding: compact ? '6px 9px' : '9px 12px',
+          borderRadius: compact ? 6 : 8,
+          background: '#1e1f22',
+          color: '#f2f3f5',
+          border: '1px solid #3f4147',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 8,
+          cursor: 'pointer',
+          fontSize: compact ? 12 : 14
+        }}
+      >
+        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: 6 }}>
+          {selectedChannel ? (
+            <>
+              <span style={{ color: '#949ba4', fontWeight: 700 }}>#</span>
+              <span style={{ fontWeight: 600 }}>{selectedChannel.name}</span>
+              {!compact && selectedChannel.category && (
+                <span style={{ color: '#949ba4', fontSize: 12 }}>({selectedChannel.category})</span>
+              )}
+            </>
+          ) : value ? (
+            <span>ID: {value}</span>
+          ) : (
+            <span style={{ color: '#949ba4' }}>{placeholder}</span>
+          )}
+        </span>
+        <span style={{ color: '#949ba4', fontSize: 11, flexShrink: 0 }}>{open ? '▲' : '▼'}</span>
+      </button>
+
+      {open && (
+        <div
+          style={{
+            position: 'absolute',
+            top: 'calc(100% + 5px)',
+            left: 0,
+            right: 0,
+            minWidth: 230,
+            background: '#2b2d31',
+            border: '1px solid #404249',
+            borderRadius: 10,
+            boxShadow: '0 10px 28px rgba(0,0,0,0.48)',
+            zIndex: 40,
+            padding: 8
+          }}
+        >
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="채널 이름 검색..."
+            autoFocus
+            style={{
+              width: '100%',
+              padding: '7px 9px',
+              borderRadius: 6,
+              background: '#1e1f22',
+              color: '#f2f3f5',
+              border: '1px solid #3f4147',
+              boxSizing: 'border-box',
+              marginBottom: 6,
+              fontSize: 13
+            }}
+          />
+          <div style={{ maxHeight: 240, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 3 }}>
+            {allowClear && (
+              <button
+                type="button"
+                onMouseEnter={() => setHoveredId('__CLEAR__')}
+                onClick={() => {
+                  onChange('');
+                  setOpen(false);
+                }}
+                style={{
+                  width: '100%',
+                  padding: '7px 9px',
+                  borderRadius: 6,
+                  border: 'none',
+                  background:
+                    hoveredId === '__CLEAR__'
+                      ? '#4752c4'
+                      : !value
+                      ? '#35373c'
+                      : 'transparent',
+                  color: '#f2f3f5',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  cursor: 'pointer',
+                  fontSize: 12,
+                  textAlign: 'left',
+                  transition: 'background 0.1s ease'
+                }}
+              >
+                <span>{clearLabel}</span>
+                {!value && <span style={{ fontSize: 11, color: '#b5bac1' }}>현재</span>}
+              </button>
+            )}
+
+            {filtered.length === 0 ? (
+              <div style={{ padding: 10, color: '#949ba4', fontSize: 12, textAlign: 'center' }}>
+                선택 가능한 채널이 없습니다.
+              </div>
+            ) : (
+              filtered.map(ch => {
+                const isSelected = ch.id === value;
+                const isHighlighted = hoveredId === ch.id;
+                return (
+                  <button
+                    key={ch.id}
+                    type="button"
+                    onMouseEnter={() => setHoveredId(ch.id)}
+                    onClick={() => {
+                      onChange(ch.id);
+                      setOpen(false);
+                    }}
+                    style={{
+                      width: '100%',
+                      padding: '7px 9px',
+                      borderRadius: 6,
+                      border: 'none',
+                      background: isHighlighted
+                        ? '#5865f2'
+                        : isSelected
+                        ? '#35373c'
+                        : 'transparent',
+                      color: '#f2f3f5',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 8,
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                      transition: 'background 0.1s ease'
+                    }}
+                  >
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+                      <span style={{ color: isHighlighted ? '#fff' : '#949ba4', fontWeight: 700 }}>#</span>
+                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 13 }}>
+                        {ch.name}
+                      </span>
+                    </span>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                      {ch.category && (
+                        <span style={{ fontSize: 11, color: isHighlighted ? '#e0e3ff' : '#949ba4' }}>
+                          {ch.category}
+                        </span>
+                      )}
+                      {isSelected && <span style={{ fontSize: 11, fontWeight: 700 }}>✓</span>}
+                    </span>
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function HomePage() {
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState(null);
@@ -48,7 +263,10 @@ export default function HomePage() {
   const [eventLabels, setEventLabels] = useState({});
   const [selectedGuildId, setSelectedGuildId] = useState('');
   const [guildMenuOpen, setGuildMenuOpen] = useState(false);
+  const [hoveredGuildId, setHoveredGuildId] = useState(null);
   const [guildSearch, setGuildSearch] = useState('');
+  const [channels, setChannels] = useState([]);
+  const [channelNotice, setChannelNotice] = useState('');
   const [config, setConfig] = useState(null);
   const [ignoredChannelsText, setIgnoredChannelsText] = useState('');
   const [ignoredRolesText, setIgnoredRolesText] = useState('');
@@ -91,15 +309,29 @@ export default function HomePage() {
     if (!selectedGuildId) return;
     (async () => {
       setStatusMsg('');
-      const res = await fetch(`/api/logs/${selectedGuildId}`);
-      if (!res.ok) return;
-      const cfg = await res.json();
-      setConfig({
-        ...cfg,
-        channelOverrides: cfg.channelOverrides || {}
-      });
-      setIgnoredChannelsText((cfg.ignoredChannels || []).join(', '));
-      setIgnoredRolesText((cfg.ignoredRoles || []).join(', '));
+      setChannelNotice('');
+      const [cfgRes, chRes] = await Promise.all([
+        fetch(`/api/logs/${selectedGuildId}`),
+        fetch(`/api/guilds/${selectedGuildId}/channels`)
+      ]);
+
+      if (cfgRes.ok) {
+        const cfg = await cfgRes.json();
+        setConfig({
+          ...cfg,
+          channelOverrides: cfg.channelOverrides || {}
+        });
+        setIgnoredChannelsText((cfg.ignoredChannels || []).join(', '));
+        setIgnoredRolesText((cfg.ignoredRoles || []).join(', '));
+      }
+
+      if (chRes.ok) {
+        const chData = await chRes.json();
+        setChannels(chData.channels || []);
+        if (chData.error) {
+          setChannelNotice(chData.error);
+        }
+      }
     })();
   }, [selectedGuildId]);
 
@@ -229,11 +461,17 @@ export default function HomePage() {
         </div>
 
         <div style={{ background: '#232428', padding: 18, borderRadius: 10, marginBottom: 16, display: 'flex', flexWrap: 'wrap', gap: 14, alignItems: 'flex-end' }}>
-          <div ref={dropdownRef} style={{ position: 'relative', minWidth: 290, flex: '1 1 290px' }}>
-            <div style={{ fontSize: 13, color: '#b5bac1', marginBottom: 6 }}>서버 선택 (자체 UI)</div>
+          <div ref={dropdownRef} style={{ position: 'relative', minWidth: 280, flex: '1 1 280px' }}>
+            <div style={{ fontSize: 13, color: '#b5bac1', marginBottom: 6 }}>서버 선택</div>
             <button
               type="button"
-              onClick={() => setGuildMenuOpen(prev => !prev)}
+              onClick={() => {
+                setGuildMenuOpen(prev => {
+                  const next = !prev;
+                  if (next) setHoveredGuildId(selectedGuildId);
+                  return next;
+                });
+              }}
               style={{
                 width: '100%',
                 padding: '8px 12px',
@@ -272,7 +510,7 @@ export default function HomePage() {
                   border: '1px solid #404249',
                   borderRadius: 10,
                   boxShadow: '0 10px 28px rgba(0,0,0,0.45)',
-                  zIndex: 30,
+                  zIndex: 40,
                   padding: 8
                 }}
               >
@@ -301,10 +539,12 @@ export default function HomePage() {
                   ) : (
                     filteredGuilds.map(g => {
                       const active = g.id === selectedGuildId;
+                      const highlighted = hoveredGuildId === g.id;
                       return (
                         <button
                           key={g.id}
                           type="button"
+                          onMouseEnter={() => setHoveredGuildId(g.id)}
                           onClick={() => {
                             setSelectedGuildId(g.id);
                             setGuildMenuOpen(false);
@@ -314,14 +554,15 @@ export default function HomePage() {
                             padding: '8px 10px',
                             borderRadius: 6,
                             border: 'none',
-                            background: active ? '#5865f2' : 'transparent',
+                            background: highlighted ? '#5865f2' : active ? '#35373c' : 'transparent',
                             color: '#f2f3f5',
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'space-between',
                             gap: 10,
                             cursor: 'pointer',
-                            textAlign: 'left'
+                            textAlign: 'left',
+                            transition: 'background 0.1s ease'
                           }}
                         >
                           <span style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
@@ -330,7 +571,7 @@ export default function HomePage() {
                               {g.name}
                             </span>
                           </span>
-                          {active && <span style={{ fontSize: 12, fontWeight: 700 }}>선택됨</span>}
+                          {active && <span style={{ fontSize: 12, fontWeight: 700 }}>✓</span>}
                         </button>
                       );
                     })
@@ -340,15 +581,17 @@ export default function HomePage() {
             )}
           </div>
 
-          <div style={{ minWidth: 230, flex: '1 1 230px' }}>
-            <label style={{ display: 'block', fontSize: 13, color: '#b5bac1', marginBottom: 6 }}>
-              기본 로그 채널 ID
-            </label>
-            <input
+          <div style={{ minWidth: 260, flex: '1 1 260px' }}>
+            <div style={{ fontSize: 13, color: '#b5bac1', marginBottom: 6 }}>
+              기본 로그 채널
+            </div>
+            <ChannelSelector
+              channels={channels}
               value={config?.channelId || ''}
-              onChange={(e) => setConfig(prev => ({ ...prev, channelId: e.target.value }))}
-              placeholder="예: 123456789012345678"
-              style={{ width: '100%', padding: '9px 10px', borderRadius: 8, background: '#1e1f22', color: '#fff', border: '1px solid #3f4147', boxSizing: 'border-box' }}
+              onChange={(chId) => setConfig(prev => ({ ...prev, channelId: chId }))}
+              placeholder="기본 로그 채널을 선택하세요"
+              allowClear
+              clearLabel="선택 해제"
             />
           </div>
 
@@ -362,6 +605,12 @@ export default function HomePage() {
             </button>
             <span style={{ color: '#57f287', fontSize: 14 }}>{statusMsg}</span>
           </div>
+
+          {channelNotice && (
+            <div style={{ width: '100%', fontSize: 12, color: '#fee75c', background: '#2b2d31', padding: '8px 12px', borderRadius: 6 }}>
+              ⚠️ {channelNotice}
+            </div>
+          )}
         </div>
 
         {config && (
@@ -370,10 +619,10 @@ export default function HomePage() {
               <div style={{ marginBottom: 12 }}>
                 <h3 style={{ margin: 0 }}>이벤트 ON/OFF 및 별도 로그 채널 지정</h3>
                 <p style={{ margin: '4px 0 0', fontSize: 13, color: '#b5bac1' }}>
-                  체크박스로 로그를 켜고 끌 수 있으며, 별도 채널 ID를 입력하면 해당 이벤트만 지정 채널로 보냅니다(비워두면 기본 로그 채널 사용).
+                  체크박스로 로그를 켜고 끌 수 있으며, 별도 채널을 고르면 해당 이벤트만 그 채널로 보냅니다.
                 </p>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))', gap: 10 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(295px, 1fr))', gap: 10 }}>
                 {Object.entries(eventLabels).map(([key, label]) => {
                   const enabled = Boolean(config.events?.[key]);
                   const overrideVal = config.channelOverrides?.[key] || '';
@@ -406,21 +655,14 @@ export default function HomePage() {
                         </span>
                       </label>
 
-                      <input
-                        type="text"
+                      <ChannelSelector
+                        channels={channels}
                         value={overrideVal}
-                        onChange={(e) => setOverrideChannel(key, e.target.value)}
-                        placeholder="별도 채널 ID (선택사항)"
-                        style={{
-                          width: '100%',
-                          padding: '6px 8px',
-                          borderRadius: 6,
-                          background: '#1e1f22',
-                          color: '#f2f3f5',
-                          border: '1px solid #3f4147',
-                          fontSize: 12,
-                          boxSizing: 'border-box'
-                        }}
+                        onChange={(chId) => setOverrideChannel(key, chId)}
+                        placeholder="기본 로그 채널 사용"
+                        allowClear
+                        clearLabel="기본 로그 채널 사용"
+                        compact
                       />
                     </div>
                   );

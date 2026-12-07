@@ -406,7 +406,8 @@ export default function HomePage() {
       setStatusMsg('✅ Supabase에 저장되었습니다!');
       setTimeout(() => setStatusMsg(''), 2500);
     } else {
-      setStatusMsg('❌ 저장 실패');
+      const errData = await res.json().catch(() => ({}));
+      setStatusMsg(`❌ 저장 실패 (${res.status}): ${errData.error || '알 수 없는 오류'}`);
     }
   };
 

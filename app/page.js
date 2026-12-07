@@ -41,6 +41,39 @@ function GuildBadge({ guild }) {
   );
 }
 
+function UserAvatar({ user }) {
+  const [imgFailed, setImgFailed] = useState(false);
+
+  const fallbackUrl = useMemo(() => {
+    const idx = user?.userId
+      ? Number((BigInt(user.userId) >> BigInt(22)) % BigInt(6))
+      : 0;
+    return `https://cdn.discordapp.com/embed/avatars/${idx}.png`;
+  }, [user?.userId]);
+
+  const avatarUrl = useMemo(() => {
+    if (imgFailed || !user?.userId || !user?.avatar) return fallbackUrl;
+    const ext = user.avatar.startsWith('a_') ? 'gif' : 'png';
+    return `https://cdn.discordapp.com/avatars/${user.userId}/${user.avatar}.${ext}?size=64`;
+  }, [imgFailed, user?.userId, user?.avatar, fallbackUrl]);
+
+  return (
+    <img
+      src={avatarUrl}
+      alt={user?.username || '프로필'}
+      onError={() => setImgFailed(true)}
+      style={{
+        width: 30,
+        height: 30,
+        borderRadius: '50%',
+        objectFit: 'cover',
+        border: '1px solid #3f4147',
+        flexShrink: 0
+      }}
+    />
+  );
+}
+
 function ChannelSelector({
   channels,
   value,
@@ -276,6 +309,8 @@ export default function HomePage() {
   const [hoveredGuildId, setHoveredGuildId] = useState(null);
   const [guildSearch, setGuildSearch] = useState('');
   const [channels, setChannels] = useState([]);
+  const [botInGuild, setBotInGuild] = useState(true);
+  const [botClientId, setBotClientId] = useState('');
   const [loadingChannels, setLoadingChannels] = useState(false);
   const [channelNotice, setChannelNotice] = useState('');
   const [config, setConfig] = useState(null);
@@ -323,6 +358,7 @@ export default function HomePage() {
     setStatusMsg('');
     setChannelNotice('');
     setChannels([]);
+    setBotInGuild(true);
     setLoadingChannels(true);
 
     (async () => {
@@ -349,6 +385,10 @@ export default function HomePage() {
           const chData = await chRes.json();
           if (cancelled) return;
           setChannels(chData.channels || []);
+          setBotInGuild(chData.botInGuild !== false);
+          if (chData.clientId) {
+            setBotClientId(chData.clientId);
+          }
           if (chData.error) {
             setChannelNotice(chData.error);
           }
@@ -369,6 +409,18 @@ export default function HomePage() {
     () => guilds.find(g => g.id === selectedGuildId) || null,
     [guilds, selectedGuildId]
   );
+
+  const botInviteUrl = useMemo(() => {
+    if (!botClientId || !selectedGuildId) return '';
+    const params = new URLSearchParams({
+      client_id: botClientId,
+      scope: 'bot applications.commands',
+      permissions: '8',
+      guild_id: selectedGuildId,
+      disable_guild_select: 'true'
+    });
+    return `https://discord.com/oauth2/authorize?${params.toString()}`;
+  }, [botClientId, selectedGuildId]);
 
   const filteredGuilds = useMemo(() => {
     const q = guildSearch.trim().toLowerCase();
@@ -483,8 +535,9 @@ export default function HomePage() {
       <div style={{ maxWidth: 1020, margin: '0 auto' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
           <h1 style={{ margin: 0 }}>📜 서버 로그 설정</h1>
-          <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-            <span>{user.username}</span>
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+            <UserAvatar user={user} />
+            <span style={{ fontWeight: 600 }}>{user.username}</span>
             <button onClick={handleLogout} style={{ padding: '6px 12px', borderRadius: 6, border: 'none', background: '#3f4147', color: '#fff', cursor: 'pointer' }}>
               로그아웃
             </button>
@@ -643,7 +696,53 @@ export default function HomePage() {
             </span>
           </div>
 
-          {channelNotice && (
+          {!loadingChannels && !botInGuild && (
+            <div
+              style={{
+                width: '100%',
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 10,
+                fontSize: 13,
+                color: '#f2f3f5',
+                background: '#2b2d31',
+                border: '1px solid #404249',
+                padding: '10px 14px',
+                borderRadius: 8
+              }}
+            >
+              <span>
+                ⚠️ <strong>{selectedGuild?.name || '선택한 서버'}</strong>에 로그 봇이 아직 없습니다. 채널 목록을 불러오려면 봇을 서버에 초대해 주세요.
+              </span>
+              {botInviteUrl ? (
+                <a
+                  href={botInviteUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{
+                    padding: '7px 14px',
+                    borderRadius: 6,
+                    background: '#57f287',
+                    color: '#18191c',
+                    fontWeight: 700,
+                    fontSize: 13,
+                    textDecoration: 'none',
+                    whiteSpace: 'nowrap'
+                  }}
+                >
+                  + 봇을 서버에 초대하기
+                </a>
+              ) : (
+                <span style={{ fontSize: 12, color: '#fee75c' }}>
+                  {channelNotice || 'DISCORD_CLIENT_ID 환경변수를 확인해 주세요.'}
+                </span>
+              )}
+            </div>
+          )}
+
+          {botInGuild && channelNotice && (
             <div style={{ width: '100%', fontSize: 12, color: '#fee75c', background: '#2b2d31', padding: '8px 12px', borderRadius: 6 }}>
               ⚠️ {channelNotice}
             </div>

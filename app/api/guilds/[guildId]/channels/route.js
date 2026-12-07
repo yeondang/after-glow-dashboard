@@ -13,7 +13,11 @@ async function canManageGuild(accessToken, guildId) {
   const target = guilds.find(g => g.id === guildId);
   if (!target) return false;
   const perms = BigInt(target.permissions || '0');
-  return Boolean(target.owner || (perms & ADMINISTRATOR) === ADMINISTRATOR || (perms & MANAGE_GUILD) === MANAGE_GUILD);
+  return Boolean(
+    target.owner ||
+    (perms & ADMINISTRATOR) === ADMINISTRATOR ||
+    (perms & MANAGE_GUILD) === MANAGE_GUILD
+  );
 }
 
 export async function GET(_request, context) {
@@ -29,9 +33,16 @@ export async function GET(_request, context) {
   }
 
   const botToken = process.env.DISCORD_BOT_TOKEN;
+  const clientId = process.env.DISCORD_CLIENT_ID || process.env.NEXT_PUBLIC_DISCORD_CLIENT_ID || '';
+
   if (!botToken) {
     return NextResponse.json(
-      { channels: [], botInGuild: false, error: 'DISCORD_BOT_TOKEN 환경변수가 설정되지 않았습니다.' },
+      {
+        channels: [],
+        botInGuild: false,
+        clientId,
+        error: 'DISCORD_BOT_TOKEN 환경변수가 설정되지 않았습니다.'
+      },
       { status: 200 }
     );
   }
@@ -43,7 +54,12 @@ export async function GET(_request, context) {
 
   if (!chRes.ok) {
     return NextResponse.json(
-      { channels: [], botInGuild: false, error: '봇이 이 서버에 초대되지 않았거나 채널 조회 권한이 없습니다.' },
+      {
+        channels: [],
+        botInGuild: false,
+        clientId,
+        error: '이 서버에 봇이 아직 참여하지 않았거나 채널 조회 권한이 없습니다.'
+      },
       { status: 200 }
     );
   }
@@ -55,7 +71,6 @@ export async function GET(_request, context) {
       .map(c => [c.id, c.name])
   );
 
-  // 텍스트 채널(0), 공지 채널(5)만 필터링 후 카테고리/위치 순 정렬
   const textChannels = rawChannels
     .filter(c => c.type === 0 || c.type === 5)
     .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
@@ -65,5 +80,5 @@ export async function GET(_request, context) {
       category: c.parent_id ? categories.get(c.parent_id) || null : null
     }));
 
-  return NextResponse.json({ channels: textChannels, botInGuild: true });
+  return NextResponse.json({ channels: textChannels, botInGuild: true, clientId });
 }
